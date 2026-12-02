@@ -90,6 +90,7 @@ html,body{height:100%;margin:0;padding:0;font-family:var(--fb);background:var(--
 
 /* CONFIRMAÇÕES (nova) */
 .cf-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.cf-kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cf-kpi{background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--c);border-radius:10px;padding:10px 14px;display:flex;align-items:baseline;gap:8px}
 .cf-kpi b{font-size:22px;color:var(--tx1)}
 .cf-kpi span{font-size:12px;color:var(--tx2)}
@@ -3033,8 +3034,7 @@ function cfVencTxt(t){
   var v=calcVencConf(t);
   if(t.responsavelPendente)return'<span class="cf-tag am">aguardando aceite de '+cfEsc(cfRespNome(t.responsavelPendente))+'<\/span>';
   if(isQz(t))return'<span class="cf-tag gr">confirmada · próxima até '+fmt(v)+'<\/span>';
-  if(!v)return'<span class="cf-tag rd">nunca confirmada<\/span>';
-  return'<span class="cf-tag rd">venceu '+fmt(v)+'<\/span>';
+  return'<span class="cf-tag rd">não confirmada<\/span>';
 }
 function cfLista(){
   var q=CF.q;
@@ -3058,7 +3058,6 @@ function renderConfirmacoes(){
   var base=tools.filter(function(t){return precisaConfirmar(t)&&(CF.view==='todas'?true:cfIsMinha(t));});
   var nPend=base.filter(function(t){return!isQz(t);}).length;
   var nConf=base.length-nPend;
-  var nNunca=base.filter(function(t){return!t.lastConfirm;}).length;
   var list=cfLista();
   // agrupa por responsável
   var g={};
@@ -3071,17 +3070,16 @@ function renderConfirmacoes(){
   var vis={};list.forEach(function(t){vis[t._id]=1;});
   Object.keys(CF.sel).forEach(function(id){if(!vis[id])delete CF.sel[id];});
 
-  var h='<div class="cf-kpis">'+
-    '<div class="cf-kpi rd"><b>'+nPend+'<\/b><span>pendente'+(nPend!==1?'s':'')+'<\/span><\/div>'+
-    '<div class="cf-kpi gr"><b>'+nConf+'<\/b><span>confirmada'+(nConf!==1?'s':'')+' no ciclo<\/span><\/div>'+
-    '<div class="cf-kpi am"><b>'+nNunca+'<\/b><span>nunca confirmada'+(nNunca!==1?'s':'')+'<\/span><\/div><\/div>';
+  var h='<div class="cf-kpis two">'+
+    '<div class="cf-kpi rd"><b>'+nPend+'<\/b><span>não confirmada'+(nPend!==1?'s':'')+'<\/span><\/div>'+
+    '<div class="cf-kpi gr"><b>'+nConf+'<\/b><span>confirmada'+(nConf!==1?'s':'')+' no ciclo<\/span><\/div><\/div>';
   h+='<div class="cf-bar">';
   if(podeTodas)h+='<div class="cf-seg"><button class="'+(CF.view==='minhas'?'on':'')+'" onclick="cfSetView(\'minhas\')">Minhas<\/button><button class="'+(CF.view==='todas'?'on':'')+'" onclick="cfSetView(\'todas\')">Todas<\/button><\/div>';
-  h+='<div class="cf-seg"><button class="'+(CF.sit==='pend'?'on':'')+'" onclick="cfSetSit(\'pend\')">Pendentes<\/button><button class="'+(CF.sit==='conf'?'on':'')+'" onclick="cfSetSit(\'conf\')">Confirmadas<\/button><button class="'+(CF.sit==='todas'?'on':'')+'" onclick="cfSetSit(\'todas\')">Todas<\/button><\/div>';
+  h+='<div class="cf-seg"><button class="'+(CF.sit==='pend'?'on':'')+'" onclick="cfSetSit(\'pend\')">Não confirmadas<\/button><button class="'+(CF.sit==='conf'?'on':'')+'" onclick="cfSetSit(\'conf\')">Confirmadas<\/button><button class="'+(CF.sit==='todas'?'on':'')+'" onclick="cfSetSit(\'todas\')">Todas<\/button><\/div>';
   h+='<div class="srch cf-srch"><span class="srch-ico">🔍<\/span><input type="text" id="confBusca" placeholder="Buscar pessoa, e-mail, local, patrimônio…" value="'+cfEsc(CF.q)+'" oninput="cfBusca(this.value)"/><\/div><\/div>';
 
   if(!keys.length){
-    h+='<div class="cf-empty">'+(CF.q?'Nenhum resultado para essa busca.':CF.sit==='pend'?'🎉 Nenhuma pendência'+(CF.view==='minhas'?' sua':'')+'! Tudo confirmado.':'Nenhuma ferramenta aqui.')+'<\/div>';
+    h+='<div class="cf-empty">'+(CF.q?'Nenhum resultado para essa busca.':CF.sit==='pend'?'🎉 Tudo confirmado'+(CF.view==='minhas'?' por você':'')+'! Nenhuma ferramenta sem confirmação.':'Nenhuma ferramenta aqui.')+'<\/div>';
   }else{
     CONF_PEND_MSGS=[];
     h+=keys.map(function(k,i){
@@ -3113,7 +3111,7 @@ function renderConfirmacoes(){
         '<div class="cf-gh" onclick="cfToggleGrp(\''+kEnc+'\',this)">'+
           '<span class="cf-caret">'+(aberto?'▾':'▸')+'<\/span>'+
           '<div class="cf-gn"><b>'+cfEsc(nome)+'<\/b>'+(k.indexOf('@')>=0?'<span class="cf-em">'+cfEsc(k)+'<\/span>':'')+'<\/div>'+
-          '<span class="cf-cnt'+(pend.length?'':' ok')+'">'+(pend.length?pend.length+' pendente'+(pend.length!==1?'s':''):'tudo confirmado')+'<\/span>'+
+          '<span class="cf-cnt'+(pend.length?'':' ok')+'">'+(pend.length?pend.length+' não confirmada'+(pend.length!==1?'s':''):'tudo confirmado')+'<\/span>'+
           '<div class="cf-gacts" onclick="event.stopPropagation()">'+
             (CONF_PEND_MSGS[i]?'<button class="cf-mini" onclick="copiarCobranca('+i+')">📋 Cobrar<\/button>':'')+
             (pend.length>1?'<button class="cf-mini grn" onclick="cfConfirmarGrupo(\''+kEnc+'\')">✓ Confirmar todas ('+pend.length+')<\/button>':'')+
