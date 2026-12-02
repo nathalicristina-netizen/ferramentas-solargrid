@@ -93,6 +93,18 @@ html,body{height:100%;margin:0;padding:0;font-family:var(--fb);background:var(--
 .cf-kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cf-kpi{background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--c);border-radius:10px;padding:10px 14px;display:flex;align-items:baseline;gap:8px}
 .cf-kpi b{font-size:22px;color:var(--tx1)}
+.cf-kpi{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.cf-kpi:hover{box-shadow:0 4px 14px rgba(30,58,138,.12);transform:translateY(-1px)}
+.cf-kpi em{margin-left:auto;font-style:normal;font-size:11px;font-weight:600;color:var(--tx3)}
+.cf-kpi:hover em{color:var(--nv)}
+.cfm-resumo{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px;max-height:110px;overflow:auto}
+.cfm-pill{font-size:11px;background:var(--bg3);border:1px solid var(--bd);border-radius:20px;padding:3px 9px;cursor:pointer;color:var(--tx2)}
+.cfm-pill b{color:var(--nv)}
+.cfm-pill.on{background:var(--nv);color:#fff;border-color:var(--nv)}.cfm-pill.on b{color:#fff}
+.cfm-tbl{max-height:52vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}
+.cfm-tbl table{width:100%;border-collapse:collapse;font-size:12px}
+.cfm-tbl th{position:sticky;top:0;background:var(--bg3);text-align:left;padding:7px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--tx3);border-bottom:1px solid var(--bd)}
+.cfm-tbl td{padding:7px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
 .cf-kpi span{font-size:12px;color:var(--tx2)}
 .cf-kpi.rd{--c:var(--rd)}.cf-kpi.gr{--c:var(--gr)}.cf-kpi.am{--c:var(--am)}
 .cf-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
@@ -3155,21 +3167,68 @@ function cfToggleGrp(kEnc,el){
   var kp=document.getElementById('cfKpis');if(kp)kp.innerHTML=cfKpisHtml();
 }
 function cfLimparFoco(){CF.foco='';renderConfirmacoes();}
-function cfKpisHtml(){
+function cfBaseCards(){
   var base=tools.filter(function(t){return precisaConfirmar(t)&&(CF.view==='todas'&&cfPodeVerTodas()?true:cfIsMinha(t));});
   var nomeFoco='';
   if(CF.foco){
     var b2=base.filter(function(t){return cfRespKey(t)===CF.foco;});
     if(b2.length){base=b2;nomeFoco=cfRespNome((b2[0].responsavel||'').trim()||CF.foco);}else CF.foco='';
   }
+  return{base:base,nomeFoco:nomeFoco};
+}
+function cfTipo(t){return!t.lastConfirm?'nunca':isQz(t)?'conf':'venc';}
+function cfDia(d){return d?String(fmt(d)).split(' ')[0]:'—';}
+function cfAbrirCard(tipo){
+  var bc=cfBaseCards();
+  var itens=bc.base.filter(function(t){return cfTipo(t)===tipo;});
+  var tit={venc:'🔴 Não confirmadas',nunca:'🟠 Nunca confirmadas',conf:'🟢 Confirmadas no ciclo'}[tipo];
+  itens.sort(function(a,b){
+    var ra=cfRespNome(a.responsavel),rb=cfRespNome(b.responsavel);
+    if(ra!==rb)return ra.localeCompare(rb,'pt-BR');
+    return String(a.patrimonio).localeCompare(String(b.patrimonio),'pt-BR');
+  });
+  // quantas por responsável (resumo no topo)
+  var porResp={};itens.forEach(function(t){var n=cfRespNome(t.responsavel);porResp[n]=(porResp[n]||0)+1;});
+  var resumo=Object.keys(porResp).sort(function(a,b){return porResp[b]-porResp[a]||a.localeCompare(b,'pt-BR');});
+  var colInfo=tipo==='conf'?'Confirmada por / em':tipo==='venc'?'Venceu em':'Situação';
+  var linhas=itens.map(function(t){
+    var info=tipo==='conf'?cfEsc(t.lastConfirm.user||'—')+' · '+cfDia(t.lastConfirm.ts)+'<br><span style="color:var(--tx3)">próxima até '+cfDia(calcVencConf(t))+'<\/span>'
+      :tipo==='venc'?'<span style="color:var(--rd);font-weight:600">'+cfDia(calcVencConf(t))+'<\/span><br><span style="color:var(--tx3)">última: '+cfDia(t.lastConfirm.ts)+'<\/span>'
+      :'<span style="color:var(--am-tx);font-weight:600">nunca confirmada<\/span>';
+    return'<tr data-q="'+cfEsc([t.patrimonio,t.ferramenta,t.siglaLocal,t.responsavel,cfRespNome(t.responsavel)].join(' ').toLowerCase())+'">'+
+      '<td><strong>'+cfEsc(t.patrimonio)+'<\/strong><\/td><td>'+cfEsc(t.ferramenta)+'<\/td><td>'+cfEsc(t.siglaLocal||t.local||'—')+'<\/td>'+
+      '<td>'+cfEsc(cfRespNome(t.responsavel))+'<\/td><td style="font-size:11px">'+info+'<\/td><\/tr>';
+  }).join('');
+  var h='<div class="mh"><div><div class="mtt">'+tit+'<\/div><div class="msub">'+itens.length+' ferramenta'+(itens.length!==1?'s':'')+
+      (bc.nomeFoco?' · de '+cfEsc(bc.nomeFoco):(CF.view==='minhas'?' · suas':''))+' · '+resumo.length+' responsáve'+(resumo.length!==1?'is':'l')+'<\/div><\/div><button class="mcb" onclick="closeM()">✕<\/button><\/div>';
+  if(!itens.length){h+='<div class="empty" style="padding:1.5rem">Nenhuma ferramenta aqui.<\/div>';}
+  else{
+    if(resumo.length>1)h+='<div class="cfm-resumo">'+resumo.map(function(n){return'<span class="cfm-pill" onclick="cfModalFiltro(\''+encodeURIComponent(n)+'\')">'+cfEsc(n)+' <b>'+porResp[n]+'<\/b><\/span>';}).join('')+'<\/div>';
+    h+='<div class="srch" style="margin:8px 0"><span class="srch-ico">🔍<\/span><input type="text" id="cfmBusca" placeholder="Filtrar por responsável, patrimônio, local…" oninput="cfModalBusca(this.value)"/><\/div>'+
+      '<div class="cfm-tbl"><table><thead><tr><th>Patrimônio<\/th><th>Ferramenta<\/th><th>Local<\/th><th>Responsável<\/th><th>'+colInfo+'<\/th><\/tr><\/thead><tbody>'+linhas+'<\/tbody><\/table><\/div>';
+  }
+  h+='<div class="mb-btns"><button class="b-cn" onclick="closeM()">Fechar<\/button><\/div>';
+  showM(h);
+}
+function cfModalBusca(v){
+  var q=(v||'').toLowerCase().trim();
+  document.querySelectorAll('.cfm-tbl tbody tr').forEach(function(tr){tr.style.display=!q||tr.getAttribute('data-q').indexOf(q)>=0?'':'none';});
+}
+function cfModalFiltro(enc){
+  var n=decodeURIComponent(enc);var i=document.getElementById('cfmBusca');
+  var novo=i&&i.value===n?'':n;if(i)i.value=novo;cfModalBusca(novo);
+  document.querySelectorAll('.cfm-pill').forEach(function(p){p.classList.toggle('on',!!novo&&p.textContent.indexOf(novo)===0);});
+}
+function cfKpisHtml(){
+  var bc=cfBaseCards(),base=bc.base,nomeFoco=bc.nomeFoco;
   var nNunca=base.filter(function(t){return!t.lastConfirm;}).length;
   var nVenc=base.filter(function(t){return t.lastConfirm&&!isQz(t);}).length;
   var nConf=base.length-nNunca-nVenc;
   return(nomeFoco?'<div class="cf-foco">Números de <b>'+cfEsc(nomeFoco)+'<\/b> · '+base.length+' ferramenta'+(base.length!==1?'s':'')+' <button class="cf-mini" onclick="cfLimparFoco()">✕ Ver geral<\/button><\/div>':'')+
     '<div class="cf-kpis">'+
-    '<div class="cf-kpi rd"><b>'+nVenc+'<\/b><span>não confirmada'+(nVenc!==1?'s':'')+'<\/span><\/div>'+
-    '<div class="cf-kpi am"><b>'+nNunca+'<\/b><span>nunca confirmada'+(nNunca!==1?'s':'')+'<\/span><\/div>'+
-    '<div class="cf-kpi gr"><b>'+nConf+'<\/b><span>confirmada'+(nConf!==1?'s':'')+' no ciclo<\/span><\/div><\/div>';
+    '<div class="cf-kpi rd" onclick="cfAbrirCard(\'venc\')" title="Ver quais são"><b>'+nVenc+'<\/b><span>não confirmada'+(nVenc!==1?'s':'')+'<\/span><em>ver ›<\/em><\/div>'+
+    '<div class="cf-kpi am" onclick="cfAbrirCard(\'nunca\')" title="Ver quais são"><b>'+nNunca+'<\/b><span>nunca confirmada'+(nNunca!==1?'s':'')+'<\/span><em>ver ›<\/em><\/div>'+
+    '<div class="cf-kpi gr" onclick="cfAbrirCard(\'conf\')" title="Ver quais são"><b>'+nConf+'<\/b><span>confirmada'+(nConf!==1?'s':'')+' no ciclo<\/span><em>ver ›<\/em><\/div><\/div>';
 }
 function cfToggleSel(id,on){if(on)CF.sel[id]=1;else delete CF.sel[id];
   var nSel=Object.keys(CF.sel).length;var bar=document.querySelector('.cf-selbar');
