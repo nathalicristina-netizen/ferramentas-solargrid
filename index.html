@@ -278,6 +278,7 @@ tbody td{padding:9px 11px;font-size:13px;vertical-align:top}
 .b-am{background:var(--am-bg);color:var(--am)}.b-pu{background:var(--pu-bg);color:var(--pu)}
 .b-gy{background:var(--bg3);color:var(--tx3);border:1px solid var(--bd)}
 .b-navy{background:rgba(37,99,235,.1);color:#2563EB}
+.b-tr{background:rgba(14,165,233,.12);color:#0369a1}
 .empty{padding:3rem;text-align:center;color:var(--tx3);font-size:13px}
 
 /* TERMO */
@@ -521,6 +522,7 @@ tbody td{padding:9px 11px;font-size:13px;vertical-align:top}
           <button class="ft" data-f="Inoperante" onclick="setF(this,'Inoperante')">✗ Inop.</button>
           <button class="ft" data-f="Atenção" onclick="setF(this,'Atenção')">⚠ Atenção</button>
           <button class="ft" data-f="Procurar" onclick="setF(this,'Procurar')">🔍 Procurar</button>
+          <button class="ft" data-f="Em Trânsito" onclick="setF(this,'Em Trânsito')">🚚 Em Trânsito</button>
           <button class="ft" data-f="cal_venc" onclick="setF(this,'cal_venc')">📅 Cal. Vencida</button>
           <div style="flex:1"></div>
           <span id="cntLbl" class="cnt-lbl"></span>
@@ -899,7 +901,7 @@ function openStatusPicker(id){
   }
   var t=tools.find(function(x){return x._id===id;});
   if(!t)return;
-  var opts=['OK','Inoperante','Atenção','Furtado','Procurar','Descartado','Reciclagem'];
+  var opts=['OK','Inoperante','Atenção','Em Trânsito','Furtado','Procurar','Descartado','Reciclagem'];
   if(CU.role!=='Admin')opts=opts.filter(function(s){return s!=='Procurar';}); // só Admin pode marcar como Procurar
   var h='<div class="mh"><div><div class="mtt">🔄 Alterar Status</div><div class="msub">'+t.ferramenta+' · '+t.patrimonio+'</div></div><button class="mcb" onclick="closeM()">✕</button></div>';
   h+='<div style="padding:6px 4px">';
@@ -1464,7 +1466,7 @@ async function salvarTrocaSenha(){
 
 // ── BADGES ──
 function calBadge(t){var s=calSt(t);if(s==='v')return'<span class="badge b-rd">⚠ Vencida<\/span>';if(s==='p')return'<span class="badge b-am">⏰ A vencer<\/span>';if(s==='ok')return'<span class="badge b-gr">✓ OK<\/span>';return'<span class="badge b-gy">—<\/span>';}
-function stBadge(s){var m={'OK':['b-gr','✓ OK'],'Inoperante':['b-rd','✗ Inop.'],'Atenção':['b-am','⚠ Atenção'],'Furtado':['b-rd','🔒 Furtado'],'Procurar':['b-pu','🔍 Procurar'],'Descartado':['b-gy','Desc.'],'Reciclagem':['b-navy','♻ Recicl.']};var c=m[s]||['b-gy',s||'—'];return'<span class="badge '+c[0]+'">'+c[1]+'<\/span>';}
+function stBadge(s){var m={'OK':['b-gr','✓ OK'],'Inoperante':['b-rd','✗ Inop.'],'Atenção':['b-am','⚠ Atenção'],'Furtado':['b-rd','🔒 Furtado'],'Procurar':['b-pu','🔍 Procurar'],'Em Trânsito':['b-tr','🚚 Em Trânsito'],'Descartado':['b-gy','Desc.'],'Reciclagem':['b-navy','♻ Recicl.']};var c=m[s]||['b-gy',s||'—'];return'<span class="badge '+c[0]+'">'+c[1]+'<\/span>';}
 
 
 // ── COLUMN FILTERS (Excel-style) ──
@@ -1632,13 +1634,14 @@ function getFilteredBase(){
 }
 function renderMetrics(){
   var b=getFilteredBase();
-  var tot=b.length,ok=0,inop=0,atenc=0,calV=0,procu=0,furt=0,valTot=0;
+  var tot=b.length,ok=0,inop=0,atenc=0,calV=0,procu=0,furt=0,trans=0,valTot=0;
   b.forEach(function(t){
     if(t.status==='OK')ok++;
     if(t.status==='Inoperante')inop++;
     if(t.status==='Atenção')atenc++;
     if(t.status==='Procurar')procu++;
     if(t.status==='Furtado')furt++;
+    if(t.status==='Em Trânsito')trans++;
     if(calSt(t)==='v')calV++;
     valTot+=parseFloat(t.valor)||0;
   });
@@ -1649,6 +1652,7 @@ function renderMetrics(){
     mc('❌','Inoperantes',inop,'Inoperante','v-rd')+
     mc('⚠️','Atenção',atenc,'Atenção','v-rd')+
     mc('🔍','Procurar',procu,'Procurar','v-am')+
+    mc('🚚','Em Trânsito',trans,'Em Trânsito','v-nv')+
     mc('📅','Cal. Vencida',calV,'cal_venc','v-rd');
 }
 var MC_STYLES={
@@ -1657,6 +1661,7 @@ var MC_STYLES={
   'Inoperante':{bg:'#FEF2F2',bd:'#fca5a5',ic:'#dc2626',tx:'#7f1d1d'},
   'Atencao':{bg:'#FFF7ED',bd:'#fdba74',ic:'#c2410c',tx:'#7c2d12'},
   'Procurar':{bg:'#EEF2FF',bd:'#a5b4fc',ic:'#3730a3',tx:'#1e1b4b'},
+  'Em Trânsito':{bg:'#F0F9FF',bd:'#7dd3fc',ic:'#0369a1',tx:'#0c4a6e'},
   'Furtado':{bg:'#FEF2F2',bd:'#fca5a5',ic:'#dc2626',tx:'#7f1d1d'},
   'cal_venc':{bg:'#FEF2F2',bd:'#fca5a5',ic:'#dc2626',tx:'#7f1d1d'}
 };
@@ -1666,6 +1671,7 @@ var MC_SVG={
   'Inoperante':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
   'Atencao':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
   'Procurar':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  'Em Trânsito':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
   'Furtado':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>',
   'cal_venc':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/></svg>'
 };
@@ -2546,7 +2552,7 @@ function showTab(id,btn){
 
 // ── DASHBOARD (substitui o Power BI; lê as ferramentas já carregadas do Supabase) ──
 var DSH={tab:'geral',f:{status:'',setor:'',estado:'',local:'',resp:'',ferr:'',q:''},rank:'qtd',cal:'venc'};
-var DSH_COR={'OK':'#3fb97f','Atenção':'#e5a93b','Inoperante':'#e5534b','Procurar':'#a78bfa','Furtado':'#9f1d1d','Descartado':'#6b7280','Reciclagem':'#2dd4bf'};
+var DSH_COR={'OK':'#3fb97f','Atenção':'#e5a93b','Inoperante':'#e5534b','Procurar':'#a78bfa','Em Trânsito':'#38bdf8','Furtado':'#9f1d1d','Descartado':'#6b7280','Reciclagem':'#2dd4bf'};
 var DSH_INATIVOS=['Descartado','Reciclagem','Furtado'];
 function dshEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
 function dshVal(t){var n=parseFloat(String(t.valor==null?'':t.valor).replace(',','.'));return isNaN(n)?0:n;}
@@ -2682,11 +2688,14 @@ function dshGeral(list){
   var oper=ativas.filter(function(t){return t.status==='OK'||t.status==='Atenção';}).length;
   var inop=list.filter(function(t){return t.status==='Inoperante';}).length;
   var proc=list.filter(function(t){return t.status==='Procurar';}).length;
+  var trans=list.filter(function(t){return t.status==='Em Trânsito';});
+  var transVal=trans.reduce(function(a,t){return a+dshVal(t);},0);
   var venc=ativas.filter(function(t){return calSt(t)==='v';}).length;
   var v30=ativas.filter(function(t){var d=dshDias(t);return d!==null&&d>=0&&d<=30;}).length;
   var h='<div class="dsh-kpis">'+
     dshCard('#3fb97f','Em operação',dshNum(oper),'<b>'+dshPct(oper,ativas.length)+'<\/b> da carteira')+
     dshCard('#e5534b','Pendentes',dshNum(inop+proc),'<b>'+dshNum(inop)+'<\/b> inoperantes · <b>'+dshNum(proc)+'<\/b> a procurar')+
+    dshCard('#38bdf8','Em trânsito',dshNum(trans.length),'<b>'+dshMoney(transVal)+'<\/b> em deslocamento')+
     dshCard('#e5a93b','Calibração vencida',dshNum(venc),'<b>'+dshNum(v30)+'<\/b> vencem em 30 dias')+'<\/div>';
   var setores=dshGroup(list,function(t){return t.setor||'Sem setor';});
   var ferr=dshGroup(list,function(t){return t.ferramenta||'Sem nome';});
@@ -3543,7 +3552,7 @@ function openUpd(id){
   h+='<div class="mf-row"><div class="mf"><label>Marca<\/label><input id="uMr" value="'+(t.marca||'')+'"/><\/div><div class="mf"><label>Modelo<\/label><input id="uMd" value="'+(t.modelo||'')+'"/><\/div><\/div>';
   h+='<div class="mf"><label>Série<\/label><input id="uSr" value="'+(t.serie||'')+'"/><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Status<\/label><select id="uSt">';
-  ['OK','Inoperante','Atenção','Furtado','Procurar','Descartado','Reciclagem'].forEach(function(s){h+='<option'+(t.status===s?' selected':'')+'>'+s+'<\/option>';});
+  ['OK','Inoperante','Atenção','Em Trânsito','Furtado','Procurar','Descartado','Reciclagem'].forEach(function(s){h+='<option'+(t.status===s?' selected':'')+'>'+s+'<\/option>';});
   h+='<\/select><\/div><div class="mf"><label>Setor<\/label><select id="uSek">'+buildSetorOptions(t.setor)+'<\/select><\/div><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Local'+(CU&&CU.role==='Admin'?' <button type="button" onclick="toggleGerenciarLocais()" style="background:none;border:none;color:var(--nv);cursor:pointer;font-size:12px;padding:0;vertical-align:middle" title="Gerenciar lista de locais">⚙️<\/button>':'')+'<\/label><select id="uLoc" onchange="fillLocalInfo(this.value)">'+buildLocalOptions(t.siglaLocal,'uLoc')+'<\/select>'+
     '<div id="gerenciarLocaisPanel" style="display:none;margin-top:8px;padding:10px;background:var(--bg2);border:1px solid var(--bd);border-radius:8px">'+
@@ -3661,25 +3670,96 @@ function fillLocalInfoAdd(sigla){
 function openAdd(){
   if(!CU||CU.role!=='Admin'){showToast('Apenas administradores podem cadastrar ferramentas.',false);return;}
   var h='<div class="mh"><div><div class="mtt">+ Nova Ferramenta<\/div><\/div><button class="mcb" onclick="closeM()">✕<\/button><\/div>';
-  h+='<div class="mf-row"><div class="mf"><label>Patrimônio<\/label><input id="aP" placeholder="OEM00999"/><\/div><div class="mf"><label>Ferramenta<\/label><input id="aN" placeholder="Ex: Multímetro"/><\/div><\/div>';
+  h+='<div class="mf-row"><div class="mf"><label>Patrimônio<\/label><input id="aP" placeholder="Digite OEM, OPE, EP ou COM" autocomplete="off" oninput="onPatInputAdd(this,event)" style="text-transform:uppercase"/><div id="aPHint" style="font-size:10.5px;color:var(--tx3);margin-top:5px;line-height:1.6"><\/div><\/div><div class="mf"><label>Ferramenta<\/label><input id="aN" placeholder="Ex: Multímetro"/><\/div><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Marca<\/label><input id="aMr"/><\/div><div class="mf"><label>Modelo<\/label><input id="aMd"/><\/div><\/div>';
   h+='<div class="mf"><label>Série<\/label><input id="aSr"/><\/div>';
-  h+='<div class="mf-row"><div class="mf"><label>Status<\/label><select id="aSt"><option>OK<\/option><option>Inoperante<\/option><option>Atenção<\/option><option>Procurar<\/option><\/select><\/div><div class="mf"><label>Setor<\/label><select id="aSek">'+buildSetorOptions('')+'<\/select><\/div><\/div>';
+  h+='<div class="mf-row"><div class="mf"><label>Status<\/label><select id="aSt"><option>OK<\/option><option>Inoperante<\/option><option>Atenção<\/option><option>Em Trânsito<\/option><option>Procurar<\/option><\/select><\/div><div class="mf"><label>Setor<\/label><select id="aSek">'+buildSetorOptions('')+'<\/select><\/div><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Local<\/label><select id="aLoc" onchange="fillLocalInfoAdd(this.value)">'+buildLocalOptions('','aLoc')+'<\/select><\/div><div class="mf"><label>Responsável<\/label><input id="aRes"/><\/div><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Cidade<\/label><input id="aCid"/><\/div><div class="mf"><label>Estado<\/label><input id="aEst"/><\/div><\/div>';
   h+='<div class="mf-row"><div class="mf"><label>Valor (R$)<\/label><input id="aVal" placeholder="0,00" oninput="maskMoney(this)"/><\/div><div class="mf"><label>OBS<\/label><input id="aObs"/><\/div><\/div>';
   h+='<div class="mf"><label>Nota Fiscal (PDF) <span style="font-size:10px;color:var(--tx3)">(opcional)</span><\/label><input id="aNF" type="file" accept="application/pdf"/><\/div>';
   h+='<div class="mb-btns"><button class="b-cn" onclick="closeM()">Cancelar<\/button><button class="b-sv" onclick="saveAdd()">Registrar<\/button><\/div>';
   showM(h);
+  atualizarHintPat('');
+  var ap=document.getElementById('aP');if(ap)ap.focus();
+}
+// ── SEQUÊNCIA AUTOMÁTICA DE PATRIMÔNIO ──
+var PREFIXOS_PATRIMONIO=['OEM','OPE','EP','COM'];
+// Próximo patrimônio de um prefixo: maior número já cadastrado + 1,
+// mantendo a quantidade de dígitos do último (ex: OEM687 → OEM688, EP005 → EP006).
+function proximoPatrimonio(prefixo){
+  var p=String(prefixo||'').toUpperCase().trim();
+  if(!p)return'';
+  var max=-1,dig=3;
+  tools.forEach(function(t){
+    var m=String(t.patrimonio||'').trim().toUpperCase().match(/^([A-Z]+)(\d+)$/);
+    if(!m||m[1]!==p)return;
+    var num=parseInt(m[2],10);
+    if(num>max||(num===max&&m[2].length<dig)){max=num;dig=m[2].length;}
+  });
+  if(max<0)return p+'001'; // prefixo ainda sem ferramentas (ex: um prefixo novo)
+  return p+String(max+1).padStart(dig,'0');
+}
+function prefixosPatrimonio(){
+  var s={};
+  PREFIXOS_PATRIMONIO.forEach(function(p){s[p]=1;});
+  tools.forEach(function(t){
+    var m=String(t.patrimonio||'').trim().toUpperCase().match(/^([A-Z]+)\d+$/);
+    if(m)s[m[1]]=1;
+  });
+  return s;
+}
+function onPatInputAdd(inp,ev){
+  var v=inp.value.toUpperCase().trim();
+  var digitando=!ev||!ev.inputType||ev.inputType.indexOf('insert')===0;
+  // Ao completar um prefixo conhecido, preenche o próximo número e deixa os dígitos
+  // selecionados: dá para aceitar como está ou digitar outro número por cima.
+  if(digitando&&/^[A-Z]+$/.test(v)&&prefixosPatrimonio()[v]){
+    var prox=proximoPatrimonio(v);
+    inp.value=prox;
+    try{inp.setSelectionRange(v.length,prox.length);}catch(e){}
+  }
+  atualizarHintPat(inp.value);
+}
+function usarPatrimonio(val){
+  var inp=document.getElementById('aP');if(!inp)return;
+  inp.value=val;inp.focus();
+  atualizarHintPat(val);
+}
+function atualizarHintPat(val){
+  var h=document.getElementById('aPHint');if(!h)return;
+  var v=String(val||'').trim().toUpperCase();
+  var existe=v&&tools.some(function(t){return String(t.patrimonio||'').trim().toUpperCase()===v;});
+  if(existe){
+    var m0=v.match(/^([A-Z]+)/);
+    var sug=m0?proximoPatrimonio(m0[1]):'';
+    h.innerHTML='<span style="color:var(--rd);font-weight:600">⚠ '+v+' já está cadastrado.<\/span>'+
+      (sug?' Próximo livre: <a href="#" onclick="usarPatrimonio(\''+sug+'\');return false" style="color:var(--nv);font-weight:700">'+sug+'<\/a>':'');
+    return;
+  }
+  var m=v.match(/^([A-Z]+)/);
+  if(m&&prefixosPatrimonio()[m[1]]){
+    h.innerHTML='Próximo da sequência '+m[1]+': <strong style="color:var(--nv)">'+proximoPatrimonio(m[1])+'<\/strong>';
+    return;
+  }
+  // Campo vazio: atalhos com o próximo número de cada prefixo
+  h.innerHTML='Próximos: '+PREFIXOS_PATRIMONIO.map(function(p){
+    var prox=proximoPatrimonio(p);
+    return '<a href="#" onclick="usarPatrimonio(\''+prox+'\');return false" style="display:inline-block;background:var(--bg3);border:1px solid var(--bd);border-radius:5px;padding:0 6px;margin:2px 2px 0 0;color:var(--nv);font-weight:600;font-family:monospace;text-decoration:none">'+prox+'<\/a>';
+  }).join('');
 }
 function saveAdd(){
   var n=gv('aN');if(!n){showToast('Informe o nome da ferramenta',false);return;}
+  var patNovo=gv('aP').toUpperCase();
+  if(patNovo&&tools.some(function(t){return String(t.patrimonio||'').trim().toUpperCase()===patNovo;})){
+    if(!confirm('O patrimônio '+patNovo+' já está cadastrado.\n\nCadastrar mesmo assim (ficará duplicado)?'))return;
+  }
   var loc=gv('aLoc')||'—';
   var now=new Date();
   var fmtNow=now.toLocaleDateString('pt-BR')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   var nfFile=document.getElementById('aNF')&&document.getElementById('aNF').files[0];
   var nt={_id:Date.now(),_mod:true,
-    patrimonio:gv('aP')||'—',ferramenta:n,
+    patrimonio:patNovo||'—',ferramenta:n,
     marca:gv('aMr')||'',modelo:gv('aMd')||'',serie:gv('aSr')||'',
     status:gv('aSt')||'OK',setor:gv('aSek')||'OEM',
     local:loc,siglaLocal:loc,cidade:gv('aCid')||'',estado:gv('aEst')||'',
