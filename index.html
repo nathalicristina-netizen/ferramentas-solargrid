@@ -2699,7 +2699,7 @@ function dshRender(){
   var venc=ativas.filter(function(t){return calSt(t)==='v';}).length;
   var agora=new Date();
   var tabs=[['geral','Visão geral'],['locais','Locais e responsáveis'],['cal','Calibração'],['valores','Valores'],['termos','Termos (SLA)']];
-  var slaForaPend=_slaTermos?_slaTermos.filter(function(t){var x=termoSLA(t);return x.fora&&(x.tipo==='pend_rem'||x.tipo==='pend_dest');}).length:null;
+  var slaForaPend=_slaTermos?_slaTermos.filter(function(t){var x=termoSLA(t);return x.fora&&(x.tipo==='pend_rem'||x.tipo==='pend_dest')&&!slaForaPainel(t,x);}).length:null;
   var h='<div class="dsh-top"><div><div class="dsh-brand">SolarGrid<span>Controle de Ferramentas<\/span><\/div>'+
     '<div class="dsh-meta">Base: <b>'+agora.toLocaleDateString('pt-BR')+'<\/b> · <b>'+dshNum(tools.length)+'<\/b> registros<br>Calibração calculada em <b>'+agora.toLocaleDateString('pt-BR')+'<\/b><\/div><\/div>'+
     '<button class="dsh-btn" onclick="dshRefresh(this)">Atualizar dados<\/button><\/div>';
@@ -2836,6 +2836,23 @@ function dshCalib(list){
 }
 // ── DASHBOARD: TERMOS (SLA) ──
 var _slaTermos=null;
+// Pendências de assinatura do REMETENTE só aparecem no painel para termos gerados a partir desta data
+// (os anteriores são antigos e ficam fora por enquanto)
+var SLA_CORTE_REM=new Date(2026,11,17); // 17/12/2026
+// Mesma pessoa escrita de formas diferentes → um nome só no painel
+var SLA_ALIAS_NOMES={'LUAN QUEIROZ':'Luan Queiroz de Carvalho','LUAN QUEIROZ DE CARVALHO':'Luan Queiroz de Carvalho'};
+// Pessoas que saíram da empresa: assinaturas pendentes delas são desconsideradas
+var SLA_DESLIGADOS=['WANDERLEI','VITOR RAFAEL','DANIELLE'];
+function slaChave(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();}
+function slaNome(n){var k=slaChave(n);if(!k)return'—';return SLA_ALIAS_NOMES[k]||String(n).replace(/\s+/g,' ').trim();}
+function slaDesligado(n){var k=slaChave(n);return!!k&&SLA_DESLIGADOS.some(function(d){return k===d||k.indexOf(d+' ')===0;});}
+// Motivo para um termo ficar fora do painel ('' = entra)
+function slaForaPainel(t,x){
+  if(x.tipo==='pend_rem'&&x.ger&&x.ger<SLA_CORTE_REM)return'rem_antigo';
+  if(x.tipo==='pend_rem'&&slaDesligado(t.remetente))return'desligado';
+  if(x.tipo==='pend_dest'&&slaDesligado(t.destino))return'desligado';
+  return'';
+}
 async function slaCarregar(){
   if(!sb){_slaTermos=[];return;}
   var base='id,codigo,remetente,destino,data_termo,criado_por,remetente_status,remetente_em,remetente_por,remetente_token,aceite_status,aceite_em,aceite_por,aceite_token,ferramentas';
@@ -2856,11 +2873,14 @@ function dshTermos(){
   var hoje=new Date();
   var per=DSH.slaPer,lim=null;
   if(per!=='tudo'){lim=new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()-parseInt(per,10));}
-  var semFluxo=0,semData=0;
+  var semFluxo=0,semData=0,remAntigos=0,desligados=0;
   var L=[];
   _slaTermos.forEach(function(t){
     var x=termoSLA(t);
     if(x.tipo==='sem_fluxo'){semFluxo++;return;}
+    var fp=slaForaPainel(t,x);
+    if(fp==='rem_antigo'){remAntigos++;return;}
+    if(fp==='desligado'){desligados++;return;}
     if(!x.ger){semData++;return;}
     if(lim&&x.ger<lim)return;
     L.push({t:t,s:x});
@@ -2919,7 +2939,7 @@ function dshTermos(){
 
   // Quem segura os termos
   function grupo(lista,fn){
-    var g={};lista.forEach(function(o){var n=(fn(o.t)||'—').trim()||'—';var x=g[n]||(g[n]={nome:n,qtd:0,max:0,soma:0});x.qtd++;x.soma+=o.s.dias||0;if((o.s.dias||0)>x.max)x.max=o.s.dias||0;});
+    var g={};lista.forEach(function(o){var n=slaNome(fn(o.t));var x=g[n]||(g[n]={nome:n,qtd:0,max:0,soma:0});x.qtd++;x.soma+=o.s.dias||0;if((o.s.dias||0)>x.max)x.max=o.s.dias||0;});
     return Object.keys(g).map(function(k){return g[k];});
   }
   function lista(items,modo,vazio){
@@ -2935,7 +2955,7 @@ function dshTermos(){
   }
   h+='<div class="dsh-grid">'+
     '<div class="dsh-card"><h3>Pendentes com o destinatário<\/h3><div class="hint">termos aguardando assinatura, por destinatário<\/div>'+lista(grupo(pDest,function(t){return t.destino;}),'qtd','Nenhum termo aguardando destinatário.')+'<\/div>'+
-    '<div class="dsh-card"><h3>Pendentes com o remetente<\/h3><div class="hint">termos aguardando assinatura, por remetente<\/div>'+lista(grupo(pRem,function(t){return t.remetente;}),'qtd','Nenhum termo aguardando remetente.')+'<\/div><\/div>';
+    '<div class="dsh-card"><h3>Pendentes com o remetente<\/h3><div class="hint">termos gerados a partir de '+slaFmt(SLA_CORTE_REM)+', por remetente<\/div>'+lista(grupo(pRem,function(t){return t.remetente;}),'qtd','Nenhum termo aguardando remetente gerado a partir de '+slaFmt(SLA_CORTE_REM)+'.')+'<\/div><\/div>';
   h+='<div class="dsh-card"><h3>Tempo médio até o aceite, por destinatário<\/h3><div class="hint">termos concluídos · vermelho = acima da meta de '+SLA_META_DIAS+' dias<\/div>'+
     lista(grupo(conc,function(t){return t.aceite_por||t.destino;}),'media','Nenhum termo concluído no período.')+'<\/div>';
 
@@ -2943,23 +2963,23 @@ function dshTermos(){
   var chips=[['pend','Pendentes ('+pend.length+')'],['fora','Concluídos fora da meta ('+concFora.length+')'],['rej','Rejeitados ('+rej.length+')']];
   h+='<div class="dsh-card"><div class="dsh-hd"><h3>Termos<\/h3><div class="dsh-seg">'+chips.map(function(c){
     return'<button class="'+(DSH.slaLista===c[0]?'on':'')+'" onclick="DSH.slaLista=\''+c[0]+'\';dshBody()">'+c[1]+'<\/button>';}).join('')+'<\/div><\/div>';
-  function rd(t){return dshEsc(t.remetente||'—')+' → '+dshEsc(t.destino||'—');}
+  function rd(t){return dshEsc(slaNome(t.remetente))+' → '+dshEsc(slaNome(t.destino));}
   function cod(t){return'<span style="font-family:monospace">'+dshEsc(t.codigo||('#'+t.id))+'<\/span>';}
   if(DSH.slaLista==='fora'){
     var rows=concFora.slice().sort(function(a,b){return b.s.dias-a.s.dias;});
     h+=rows.length?'<div class="dsh-tbl"><table><thead><tr><th>Código<\/th><th>Remetente → Destinatário<\/th><th>Gerado em<\/th><th>Assinado em<\/th><th>Assinado por<\/th><th>Dias<\/th><\/tr><\/thead><tbody>'+
-      rows.map(function(o){return'<tr><td>'+cod(o.t)+'<\/td><td>'+rd(o.t)+'<\/td><td>'+slaFmt(o.s.ger)+'<\/td><td>'+slaFmt(o.s.fim)+'<\/td><td>'+dshEsc(o.t.aceite_por||'—')+'<\/td><td class="neg">'+o.s.dias+'<\/td><\/tr>';}).join('')+
+      rows.map(function(o){return'<tr><td>'+cod(o.t)+'<\/td><td>'+rd(o.t)+'<\/td><td>'+slaFmt(o.s.ger)+'<\/td><td>'+slaFmt(o.s.fim)+'<\/td><td>'+dshEsc(slaNome(o.t.aceite_por))+'<\/td><td class="neg">'+o.s.dias+'<\/td><\/tr>';}).join('')+
       '<\/tbody><\/table><\/div>':'<div class="dsh-empty">Nenhum termo concluído fora da meta no período. 🎉<\/div>';
   }else if(DSH.slaLista==='rej'){
     h+=rej.length?'<div class="dsh-tbl"><table><thead><tr><th>Código<\/th><th>Remetente → Destinatário<\/th><th>Gerado em<\/th><th>Rejeitado em<\/th><th>Rejeitado por<\/th><\/tr><\/thead><tbody>'+
-      rej.map(function(o){return'<tr><td>'+cod(o.t)+'<\/td><td>'+rd(o.t)+'<\/td><td>'+slaFmt(o.s.ger)+'<\/td><td>'+slaFmt(o.s.fim)+'<\/td><td>'+dshEsc(o.t.aceite_por||'—')+'<\/td><\/tr>';}).join('')+
+      rej.map(function(o){return'<tr><td>'+cod(o.t)+'<\/td><td>'+rd(o.t)+'<\/td><td>'+slaFmt(o.s.ger)+'<\/td><td>'+slaFmt(o.s.fim)+'<\/td><td>'+dshEsc(slaNome(o.t.aceite_por))+'<\/td><\/tr>';}).join('')+
       '<\/tbody><\/table><\/div>':'<div class="dsh-empty">Nenhum termo rejeitado no período.<\/div>';
   }else{
     var rp=pend.slice().sort(function(a,b){return b.s.dias-a.s.dias;});
     h+=rp.length?'<div class="dsh-tbl"><table><thead><tr><th>Código<\/th><th>Remetente → Destinatário<\/th><th>Gerado em<\/th><th>Aguardando<\/th><th>Dias em aberto<\/th><th><\/th><\/tr><\/thead><tbody>'+
       rp.map(function(o){
         var f=slaFarol(o.s.dias);
-        var quem=o.s.tipo==='pend_rem'?'Remetente · '+dshEsc(o.t.remetente||'—'):'Destinatário · '+dshEsc(o.t.destino||'—');
+        var quem=o.s.tipo==='pend_rem'?'Remetente · '+dshEsc(slaNome(o.t.remetente)):'Destinatário · '+dshEsc(slaNome(o.t.destino));
         return'<tr><td>'+cod(o.t)+'<\/td><td>'+rd(o.t)+'<\/td><td>'+slaFmt(o.s.ger)+'<\/td><td>'+quem+'<\/td>'+
           '<td class="'+(f==='vm'?'neg':f==='am'?'warn':'ok')+'"><span class="sla-dot '+f+'"><\/span>'+o.s.dias+'<\/td>'+
           '<td>'+(slaLink(o.t)?'<button class="lnk" onclick="slaCopiar('+o.t.id+')">🔗 Copiar link para cobrar<\/button>':'')+'<\/td><\/tr>';
@@ -2969,9 +2989,11 @@ function dshTermos(){
 
   // Pontos de atenção
   var pts=[];
-  if(pendFora.length)pts.push('<b>'+pendFora.length+'<\/b> termo'+(pendFora.length!==1?'s':'')+' pendente'+(pendFora.length!==1?'s':'')+' já passou da meta de '+SLA_META_DIAS+' dias. Use "Copiar link para cobrar" na lista acima.');
+  if(pendFora.length)pts.push('<b>'+pendFora.length+'<\/b> termo'+(pendFora.length!==1?'s':'')+' pendente'+(pendFora.length!==1?'s':'')+(pendFora.length!==1?' já passaram':' já passou')+' da meta de '+SLA_META_DIAS+' dias. Use "Copiar link para cobrar" na lista acima.');
   if(eRem.length&&eDest.length)pts.push('A etapa que mais demora é a do <b>'+(slaMed(eRem)>slaMed(eDest)?'remetente':'destinatário')+'<\/b>.');
   if(semFluxo)pts.push('<b>'+semFluxo+'<\/b> termo'+(semFluxo!==1?'s':'')+' sem assinatura pelo app (importados em PDF ou anteriores ao link) não entram no SLA.');
+  if(remAntigos)pts.push('<b>'+remAntigos+'<\/b> termo'+(remAntigos!==1?'s':'')+' aguardando o remetente, gerado'+(remAntigos!==1?'s':'')+' antes de '+slaFmt(SLA_CORTE_REM)+', não entra'+(remAntigos!==1?'m':'')+' no painel (documentos antigos). Os novos aparecem normalmente.');
+  if(desligados)pts.push('<b>'+desligados+'<\/b> termo'+(desligados!==1?'s':'')+' pendente'+(desligados!==1?'s':'')+' de assinatura de quem saiu da empresa (Wanderlei, Vitor Rafael e Danielle) '+(desligados!==1?'foram desconsiderados':'foi desconsiderado')+'.');
   if(semData)pts.push('<b>'+semData+'<\/b> termo'+(semData!==1?'s':'')+' sem data de geração não entram no cálculo.');
   pts.push('"Dentro da meta" considera os termos concluídos e os pendentes que já passaram de '+SLA_META_DIAS+' dias; pendentes ainda no prazo e rejeitados ficam fora da conta.');
   h+='<div class="dsh-card"><h3>Pontos de atenção<\/h3><ul style="margin:8px 0 0 18px;padding:0;font-size:13px;color:#dfe3e8;line-height:1.7">'+pts.map(function(p){return'<li>'+p+'<\/li>';}).join('')+'<\/ul><\/div>';
