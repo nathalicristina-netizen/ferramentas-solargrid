@@ -344,6 +344,19 @@ tbody td{padding:9px 11px;font-size:13px;vertical-align:top}
   border-bottom:1px solid var(--bd);gap:10px;position:sticky;top:0;background:var(--bg2);
   border-radius:14px 14px 0 0;z-index:10}
 .mb-content{padding:18px 20px 20px;max-height:65vh;overflow-y:auto}
+.mb.mb-lg{max-width:880px;border:2px solid #93c5fd}
+.mb.mb-lg .mb-content{max-height:72vh}
+.trf-hero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#1d4ed8,#1e3a8a);color:#fff;border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.trf-hero .ic{font-size:34px;line-height:1}
+.trf-hero .t{font-size:18px;font-weight:800}
+.trf-hero .s{font-size:12.5px;opacity:.9;margin-top:3px}
+.trf-item{border:1.5px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--bg2)}
+.trf-item .nm{font-weight:700;font-size:14px;color:var(--nv)}
+.trf-item .pt{font-family:monospace;font-size:12px;background:var(--bg3);border:1px solid var(--bd);border-radius:5px;padding:1px 6px;margin-left:6px;color:var(--tx2)}
+.trf-item .rt{font-size:12.5px;color:var(--tx2);margin-top:5px}
+.trf-item .mt{font-size:11.5px;color:var(--tx3);margin-top:3px}
+.trf-item .bt{display:flex;gap:8px}
+@media(max-width:600px){.trf-item{grid-template-columns:1fr}.trf-item .bt{justify-content:flex-end}}
 .mtt{font-size:16px;font-weight:700;color:var(--nv)}
 .msub{font-size:11.5px;color:var(--tx3);margin-top:2px}
 .mcb{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--bd);background:var(--bg3);
@@ -1075,6 +1088,7 @@ function checkTransferAlert(){
 function dismissTransferAlert(){var b=document.getElementById('transferAlertBanner');if(b)b.style.display='none';}
 function openTransferModal(){
   var pend=getPendingTransfersForEmail(CU?CU.email:'');
+  if(pend.length){openTransferModalGrande(pend);return;}
   var linhas=pend.length?pend.map(function(t){
     return '<div style="border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px">'+
       '<div style="font-weight:700;font-size:13px">'+t.ferramenta+' · '+t.patrimonio+'<\/div>'+
@@ -1086,6 +1100,42 @@ function openTransferModal(){
     (pend.length>1?'<div class="mb-btns" style="margin-bottom:6px"><button class="b-grn" style="width:100%" onclick="acceptAllTransfers()">✓✓ Aceitar todas ('+pend.length+')<\/button><\/div>':'')+
     '<div class="mb-btns"><button class="b-cn" onclick="closeM()">Fechar<\/button><\/div>';
   showM(h);
+}
+// Janela grande de transferências aguardando aceite (abre sozinha ao entrar na plataforma)
+function openTransferModalGrande(pend){
+  var n=pend.length;
+  var itens=pend.map(function(t){
+    var desde=t.pendenteDesde?new Date(t.pendenteDesde):null;
+    var dias=desde&&!isNaN(desde)?Math.floor((Date.now()-desde.getTime())/864e5):null;
+    return '<div class="trf-item"><div>'+
+      '<div class="nm">'+escH(t.ferramenta||'—')+'<span class="pt">'+escH(t.patrimonio||'—')+'<\/span><\/div>'+
+      '<div class="rt">📍 '+escH(t.siglaLocal||t.local||'—')+' → <strong>'+escH(t.siglaLocalPendente||t.localPendente||'—')+'<\/strong>'+
+        (t.responsavel?' · enviado por <strong>'+escH(t.responsavel)+'<\/strong>':'')+'<\/div>'+
+      '<div class="mt">'+[(t.marca?escH(t.marca):''),(t.modelo?escH(t.modelo):''),(t.motivoPendente?'Motivo: '+escH(t.motivoPendente):''),(dias!=null?(dias<1?'enviada hoje':'aguardando há '+dias+' dia'+(dias!==1?'s':'')):'')].filter(Boolean).join(' · ')+'<\/div>'+
+    '<\/div><div class="bt"><button class="b-cn" onclick="rejectTransfer(\''+t._id+'\')">Recusar<\/button><button class="b-grn" onclick="acceptTransfer(\''+t._id+'\')">✓ Aceitar<\/button><\/div><\/div>';
+  }).join('');
+  var h='<div class="mh"><div><div class="mtt">📦 Transferências aguardando seu aceite<\/div><div class="msub">Confira as ferramentas que foram transferidas para você<\/div><\/div><button class="mcb" onclick="closeM()">✕<\/button><\/div>'+
+    '<div class="trf-hero"><div class="ic">📦<\/div><div><div class="t">Olá, '+escH((CU&&CU.name||'').split(' ')[0])+'! Você tem '+n+' ferramenta'+(n!==1?'s':'')+' para aceitar.<\/div>'+
+      '<div class="s">Ao aceitar, a ferramenta passa a ficar sob sua responsabilidade no local indicado. Se não recebeu a ferramenta, clique em Recusar.<\/div><\/div><\/div>'+
+    itens+
+    '<div class="mb-btns" style="margin-top:6px">'+
+      '<button class="b-cn" onclick="closeM()">Ver depois<\/button>'+
+      (n>1?'<button class="b-grn" onclick="acceptAllTransfers()">✓✓ Aceitar todas ('+n+')<\/button>':'')+
+    '<\/div>';
+  showM(h);
+  var mbx=document.getElementById('mbody');if(mbx)mbx.classList.add('mb-lg');
+}
+function escH(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
+// Abre a janela uma vez por acesso (login ou reabertura do app), assim que os dados carregam
+function autoOpenTransferModal(){
+  if(!CU)return;
+  try{if(sessionStorage.getItem('sg_trf_popup')==='1')return;}catch(e){}
+  var pend=getPendingTransfersForEmail(CU.email);
+  if(!pend.length)return;
+  var mo=document.getElementById('mo');
+  if(mo&&mo.style.display==='flex')return; // já há outra janela aberta (ex.: assinatura de termo)
+  try{sessionStorage.setItem('sg_trf_popup','1');}catch(e){}
+  openTransferModalGrande(pend);
 }
 async function acceptTransferCore(t){
   var de=t.siglaLocal,para=t.siglaLocalPendente;
@@ -1131,8 +1181,9 @@ async function rejectTransfer(id){
   dbSaveTool(t);
   var histDbId=await dbSaveHist(t._id,msg,CU?CU.name:'');
   if(histDbId)histEntry.dbId=histDbId;
-  closeM();renderAll();checkTransferAlert();
+  renderAll();checkTransferAlert();
   showToast('Transferência recusada.',false);
+  if(getPendingTransfersForEmail(CU?CU.email:'').length>0)openTransferModal();else closeM();
 }
 function updatePendBadge(){
   var badge=document.getElementById('pendBadge');
@@ -2038,6 +2089,7 @@ function renderAll(){
   updatePendBadge();
   checkTransferAlert();
   if(SHOW_LOGIN_ALERT){SHOW_LOGIN_ALERT=false;checkPendingAlert();}
+  autoOpenTransferModal();
 }
 function checkPendingAlert(){
   if(!CU)return;
@@ -5188,6 +5240,7 @@ function _gerarTermoComAssinaturaRemetente(nomeRem,sigDataRem,agoraRem,validTool
 
 // ── MODAL ──
 function showM(h){
+  var mbx=document.getElementById('mbody');if(mbx)mbx.classList.remove('mb-lg');
   var tmp=document.createElement('div');tmp.innerHTML=h;
   var mh=tmp.querySelector('.mh');
   var mb=document.getElementById('mbody');
